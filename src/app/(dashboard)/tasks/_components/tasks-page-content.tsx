@@ -85,7 +85,7 @@ const TasksPageContent = ({ roles }: TasksPageContentProps) => {
   };
 
   return (
-    <div className="min-h-screen bg-bg-light py-10">
+    <div className="min-h-screen bg-bg-light py-6 sm:py-8 lg:py-10">
       <TasksHeader
         values={values}
         search={search}

@@ -21,7 +21,7 @@ export default async function ProjectsPage() {
 
   return (
     <ProjectPermissionsProvider roles={roles}>
-      <div className="min-h-screen bg-bg-light py-10">
+      <div className="min-h-screen bg-bg-light py-6 sm:py-8 lg:py-10">
         <ProjectsHeader />
         <ProjectsContent />
       </div>
