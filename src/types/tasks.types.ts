@@ -161,6 +161,7 @@ export interface CreateTaskResponse {
 
 export interface UpdateTaskPayload {
   name: string;
+  description?: string;
   priority: "Low" | "Medium" | "High" | "Critical";
   status: ApiTaskStatus;
 }
