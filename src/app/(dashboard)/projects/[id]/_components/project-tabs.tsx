@@ -82,6 +82,7 @@ const ProjectTabs = ({
       component: (
         <TasksTab
           projectId={project.id}
+          projectName={project.name}
           assignees={projectAssignees}
           isLoading={isTasksLoading}
         />
