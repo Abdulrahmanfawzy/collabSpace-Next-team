@@ -24,22 +24,54 @@ const ROWS = Array.from({ length: 7 }, (_, index) => index);
 export function ProjectsPageSkeleton() {
   return (
     <div aria-busy="true" aria-label="Loading projects">
-      <div className="mt-10 flex flex-col items-center justify-between gap-4 sm:flex-row sm:gap-2">
-        <Skeleton className="h-10 w-full max-w-80 rounded-full sm:w-75" />
-        <div className="flex w-full items-center justify-between gap-4 sm:w-auto">
-          <Skeleton className="h-10 w-45 rounded-2xl" />
-          <Skeleton className="h-10 w-45 rounded-2xl" />
+      {/* Filters Skeleton */}
+      <div className="mt-6 sm:mt-10 flex flex-col gap-3 sm:gap-4 md:flex-row md:items-center md:justify-between">
+        <Skeleton className="h-10 w-full md:max-w-xs lg:max-w-sm rounded-[100px]" />
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center sm:gap-3 w-full md:w-auto">
+          <Skeleton className="h-10 w-full sm:w-40 lg:w-44 rounded-2xl" />
+          <Skeleton className="h-10 w-full sm:w-40 lg:w-44 rounded-2xl" />
         </div>
       </div>
 
-      <div className="settings-sidebar-scrollbar mt-6 w-full overflow-x-auto">
+      {/* Mobile Cards Skeleton */}
+      <div className="mt-6 space-y-3.5 md:hidden">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <div
+            key={i}
+            className="rounded-xl border border-secondary-100/70 bg-white p-4 space-y-3"
+          >
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <Skeleton className="size-9 rounded-full" />
+                <Skeleton className="h-4 w-32" />
+              </div>
+              <Skeleton className="size-7 rounded-md" />
+            </div>
+            <div className="flex items-center gap-2">
+              <Skeleton className="h-5 w-20 rounded-full" />
+              <Skeleton className="h-5 w-24 rounded-full" />
+              <Skeleton className="ml-auto h-4 w-16" />
+            </div>
+            <div className="flex items-center justify-between pt-2 border-t border-gray-100">
+              <Skeleton className="h-3.5 w-36" />
+              <div className="flex -space-x-1.5">
+                <Skeleton className="size-6 rounded-full border-2 border-white" />
+                <Skeleton className="size-6 rounded-full border-2 border-white" />
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Desktop Table Skeleton */}
+      <div className="settings-sidebar-scrollbar mt-6 hidden w-full overflow-x-auto rounded-xl border border-secondary-100/60 bg-white shadow-2xs md:block">
         <Table className="min-w-225">
           <TableHeader>
             <TableRow className="border-b border-secondary-100 hover:bg-transparent">
               {TABLE_HEADERS.map((header) => (
                 <TableHead
                   key={header}
-                  className="text-lg font-medium text-text-primary"
+                  className="text-base lg:text-lg font-medium text-text-primary whitespace-nowrap"
                 >
                   {header}
                 </TableHead>

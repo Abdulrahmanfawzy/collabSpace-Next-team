@@ -1,19 +1,18 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { getTasksAction } from "@/actions/tasks.actions";
+import { getAllTasksAction } from "@/actions/tasks.actions";
 import type { TaskFilters } from "@/types/tasks.types";
 import { mapApiTasks } from "@/lib/tasks/task-mapper";
 
-export function useGetTasks(filters: TaskFilters = {}) {
+type AllTaskFilters = Omit<TaskFilters, "page" | "per_page">;
+
+export function useGetTasks(filters: AllTaskFilters = {}) {
   return useQuery({
     queryKey: ["tasks", filters],
     queryFn: async () => {
-      const result = await getTasksAction(filters);
-      return {
-        tasks: mapApiTasks(result.tasks),
-        pagination: result.pagination,
-      };
+      const tasks = await getAllTasksAction(filters);
+      return mapApiTasks(tasks);
     },
     placeholderData: (previousData) => previousData,
   });

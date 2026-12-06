@@ -17,6 +17,7 @@ import type {
   DeleteTaskResponse,
   TasksListResult,
   TasksResponse,
+  ApiTask,
 } from "@/types/tasks.types";
 import { mapApiTask } from "../lib/tasks/task-mapper";
 import { getBackendToken } from "../auth";
@@ -193,6 +194,22 @@ export async function getTasks(
     },
   };
 }
+
+export async function getAllTasks(
+  filters: Omit<TaskFilters, "page" | "per_page"> = {}
+): Promise<ApiTask[]> {
+  const perPage = 100;
+  const firstPage = await getTasks({ ...filters, page: 1, per_page: perPage });
+  const tasks = [...firstPage.tasks];
+
+  for (let page = 2; page <= firstPage.pagination.last_page; page += 1) {
+    const result = await getTasks({ ...filters, page, per_page: perPage });
+    tasks.push(...result.tasks);
+  }
+
+  return tasks;
+}
+
 // ----------- Get Kanaban board for project ------------------------------------------
 export async function getProjectKanban(
   projectId: number

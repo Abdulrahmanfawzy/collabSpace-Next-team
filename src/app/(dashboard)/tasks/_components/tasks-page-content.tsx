@@ -11,6 +11,8 @@ import TasksContent from "./tasks-content";
 interface TasksPageContentProps {
   roles: UserRole[];
 }
+type AllTasksFilters = Omit<TaskFilters, "page" | "per_page">;
+
 const emptyFilters: TaskFilterValues = {
   projectId: "",
   status: "all",
@@ -28,10 +30,7 @@ function parseId(value: string): number | undefined {
 
 const TasksPageContent = ({ roles }: TasksPageContentProps) => {
   const [values, setValues] = useState(emptyFilters);
-  const [filters, setFilters] = useState<TaskFilters>({
-    page: 1,
-    per_page: 15,
-  });
+  const [filters, setFilters] = useState<AllTasksFilters>({});
   const [filterError, setFilterError] = useState("");
   const [search, setSearch] = useState("");
   const canCreateTask = hasPermission(roles, "create_task");
@@ -48,16 +47,12 @@ const TasksPageContent = ({ roles }: TasksPageContentProps) => {
     const projectId = parseId(values.projectId);
     const assignedTo = parseId(values.assignedTo);
     if (Number.isNaN(projectId) || Number.isNaN(assignedTo)) {
-      setFilterError(
-        "Project ID and Assignee ID must be positive whole numbers."
-      );
+      setFilterError("Choose a valid project and assignee.");
       return false;
     }
 
     setFilterError("");
     setFilters({
-      page: 1,
-      per_page: 15,
       project_id: projectId,
       assigned_to: assignedTo,
       status:
@@ -79,13 +74,13 @@ const TasksPageContent = ({ roles }: TasksPageContentProps) => {
 
   const handleReset = () => {
     setValues(emptyFilters);
-    setFilters({ page: 1, per_page: 15 });
+    setFilters({});
     setFilterError("");
     setSearch("");
   };
 
   return (
-    <div className="min-h-screen bg-bg-light py-10">
+    <div className="min-h-screen bg-bg-light py-6 sm:py-8 lg:py-10">
       <TasksHeader
         values={values}
         search={search}
@@ -106,9 +101,6 @@ const TasksPageContent = ({ roles }: TasksPageContentProps) => {
         canEditTask={canEditTask}
         canDeleteTask={canDeleteTask}
         canUpdateTaskStatus={canUpdateTaskStatus}
-        onPageChange={(page) =>
-          setFilters((current) => ({ ...current, page }))
-        }
       />
     </div>
   );

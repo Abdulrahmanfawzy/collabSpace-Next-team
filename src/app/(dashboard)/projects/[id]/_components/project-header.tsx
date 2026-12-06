@@ -11,7 +11,7 @@ const ProjectHeader = ({ project, progressPercentage }: ProjectHeaderProps) => {
 
     return (
 
-        <div className="flex flex-col md:flex-row justify-between gap-2 items-start md:items-center">
+        <div className="flex flex-col md:flex-row justify-between gap-4 items-start md:items-center">
             <div className="flex flex-col items-start justify-start gap-2">
                 <Breadcrumb
                     items={[
@@ -20,17 +20,17 @@ const ProjectHeader = ({ project, progressPercentage }: ProjectHeaderProps) => {
                     ]}
                 />
                 {/* Header */}
-                <div className="flex items-center gap-3">
-                    <h1 className="text-3xl font-semibold text-black">
+                <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+                    <h1 className="text-2xl sm:text-3xl font-semibold text-black">
                         {project.name}
                     </h1>
-                    <span className="rounded-[100px] bg-support-green-light p-2 text-sm text-support-green-hover">
+                    <span className="rounded-[100px] bg-support-green-light px-3 py-1.5 text-xs sm:text-sm font-medium text-support-green-hover">
                         {progress}% Completed
                     </span>
                 </div>
             </div>
             {/* Due Date Card */}
-            <div className=" md:min-w-81 rounded-xl border border-[#F3F4F6] bg-white p-3 mt-1.5 ">
+            <div className="w-full md:w-auto md:min-w-81 rounded-xl border border-[#F3F4F6] bg-white p-3 mt-1.5">
                 <div className="flex justify-between gap-2">
                     <span className="text-text-dark text-sm">Due Date</span>
                     <span className="text-xs text-neutral-deep">

@@ -4,19 +4,17 @@ import { useState } from "react";
 import { TaskBoard } from "@/components/common/tasks/task-board";
 import { UpdateTaskDialog } from "@/components/common/tasks/update-task-dialog";
 import TasksTabSkeleton from "@/components/skeletons/tasks-tab-skeleton";
-import { CommonPagination } from "@/components/common/common-pagination";
 import { useGetTasks } from "@/hooks/tasks/use-get-tasks";
 import { useUpdateTaskStatus } from "@/hooks/tasks/use-update-task-status";
 import { createTaskColumns } from "@/lib/task-board";
 import type { Task, TaskFilters } from "@/types/tasks.types";
 
 interface TasksContentProps {
-  filters: TaskFilters;
+  filters: Omit<TaskFilters, "page" | "per_page">;
   search: string;
   canEditTask: boolean;
   canDeleteTask: boolean;
   canUpdateTaskStatus: boolean;
-  onPageChange: (page: number) => void;
 }
 
 const TasksContent = ({
@@ -25,12 +23,11 @@ const TasksContent = ({
   canEditTask,
   canDeleteTask,
   canUpdateTaskStatus,
-  onPageChange,
 }: TasksContentProps) => {
   const [taskToUpdate, setTaskToUpdate] = useState<Task | null>(null);
   const { data, isPending, error } = useGetTasks(filters);
   const updateTaskStatus = useUpdateTaskStatus();
-  const tasks = data?.tasks ?? [];
+  const tasks = data ?? [];
 
   const handleTaskClick = (task: Task) => {
     if (!canEditTask) return;
@@ -104,13 +101,6 @@ const TasksContent = ({
         <p className="py-12 text-center text-sm text-gray-500">
           No tasks match the selected filters.
         </p>
-      )}
-      {!isPending && !error && data && (
-        <CommonPagination
-          currentPage={data.pagination.current_page}
-          lastPage={data.pagination.last_page}
-          onPageChange={onPageChange}
-        />
       )}
     </div>
   );
