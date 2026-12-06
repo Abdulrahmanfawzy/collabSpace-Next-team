@@ -4,6 +4,7 @@ export interface ProjectFile {
   name: string;
   uploadedBy: string;
   size: string;
+  mimeType?: string;
   uploadedAt: string;
   downloadUrl: string;
 }

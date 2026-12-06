@@ -1,4 +1,4 @@
-import { Calendar, File, FileText } from "lucide-react"
+import { Calendar, FileText } from "lucide-react"
 import {
   Table,
   TableBody,
@@ -10,6 +10,7 @@ import {
 
 import Link from "next/link"
 import type { Project } from "@/types/project"
+import { ProjectFilesDialog } from "./project-files-dialog"
 import { ProjectRowActions } from "./project-row-actions"
 import { ProjectTeamMembers } from "./project-team-members"
 import { useProjectPermissions } from "./use-project-permissions"
@@ -114,9 +115,8 @@ export function ProjectsTable({ projects }: ProjectsTableProps) {
                 {project.priority} Priority
               </span>
 
-              <div className="ml-auto flex items-center gap-1 text-xs text-text-secondary">
-                <File size={13} className="text-orange-400" />
-                <span>{project.files_count} Files</span>
+              <div className="ml-auto flex items-center">
+                <ProjectFilesDialog project={project} />
               </div>
             </div>
 
@@ -185,10 +185,7 @@ export function ProjectsTable({ projects }: ProjectsTableProps) {
                 </TableCell>
 
                 <TableCell className="whitespace-nowrap">
-                  <div className="flex items-center gap-2 text-sm text-text-primary">
-                    <File size={16} className="text-orange-400" />
-                    <span>{project.files_count} Files</span>
-                  </div>
+                  <ProjectFilesDialog project={project} />
                 </TableCell>
 
                 <TableCell>

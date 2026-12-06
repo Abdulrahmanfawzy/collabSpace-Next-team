@@ -23,6 +23,7 @@ function mapProjectFile(file: ApiProjectFile): ProjectFile {
     name: file.name,
     uploadedBy: file.uploaded_by,
     size: file.file_size_formatted,
+    mimeType: file.mime_type,
     uploadedAt: Number.isNaN(uploadedAt.getTime())
       ? file.created_at
       : uploadedAt.toLocaleDateString(),
@@ -73,6 +74,18 @@ export async function getProjectFiles(
     files: result.data.data.map(mapProjectFile),
     pagination: result.data.meta,
   };
+}
+
+export async function getAllProjectFiles(projectId: number): Promise<ProjectFile[]> {
+  const firstPage = await getProjectFiles(projectId, 1);
+  const files = [...firstPage.files];
+
+  for (let page = 2; page <= firstPage.pagination.last_page; page += 1) {
+    const result = await getProjectFiles(projectId, page);
+    files.push(...result.files);
+  }
+
+  return files.filter((file) => file.projectId === projectId);
 }
 
 export async function uploadProjectFile(
