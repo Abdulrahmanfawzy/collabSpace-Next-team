@@ -11,6 +11,7 @@ import {
 import Link from "next/link"
 import type { Project } from "@/types/project"
 import { ProjectRowActions } from "./project-row-actions"
+import { ProjectTeamMembers } from "./project-team-members"
 import { useProjectPermissions } from "./use-project-permissions"
 
 interface ProjectsTableProps {
@@ -128,17 +129,7 @@ export function ProjectsTable({ projects }: ProjectsTableProps) {
                 </span>
               </div>
 
-              <div className="flex items-center -space-x-1.5">
-                {project.teams.map((team) => (
-                  <div
-                    key={team.id}
-                    title={team.name}
-                    className="flex size-6 items-center justify-center rounded-full border-2 border-white bg-primary/70 text-[9px] font-semibold text-white"
-                  >
-                    {team.name.charAt(0).toUpperCase()}
-                  </div>
-                ))}
-              </div>
+              <ProjectTeamMembers project={project} />
             </div>
           </article>
         ))}
@@ -201,17 +192,7 @@ export function ProjectsTable({ projects }: ProjectsTableProps) {
                 </TableCell>
 
                 <TableCell>
-                  <div className="flex items-center -space-x-2">
-                    {project.teams.map((team) => (
-                      <div
-                        key={team.id}
-                        title={team.name}
-                        className="flex size-7 items-center justify-center rounded-full border-2 border-white bg-primary/50 text-[9px] font-semibold text-white"
-                      >
-                        {team.name.charAt(0).toUpperCase()}
-                      </div>
-                    ))}
-                  </div>
+                  <ProjectTeamMembers project={project} />
                 </TableCell>
 
                 <TableCell>
