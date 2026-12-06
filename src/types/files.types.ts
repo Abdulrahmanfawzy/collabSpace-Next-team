@@ -1,3 +1,5 @@
+export const MAX_PROJECT_FILE_SIZE_BYTES = 20 * 1024 * 1024;
+
 export interface ProjectFile {
   id: number;
   projectId: number;

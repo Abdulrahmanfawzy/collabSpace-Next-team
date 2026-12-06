@@ -8,11 +8,11 @@ import type {
   UploadProjectFileResponse,
   DeleteProjectFileResponse,
 } from "@/types/files.types";
+import { MAX_PROJECT_FILE_SIZE_BYTES } from "@/types/files.types";
 import { getBackendToken } from "../auth";
 
 const API_URL = process.env.API;
 const FILES_PER_PAGE = 15;
-const MAX_FILE_SIZE = 20 * 1024 * 1024;
 
 function mapProjectFile(file: ApiProjectFile): ProjectFile {
   const uploadedAt = new Date(file.created_at);
@@ -99,7 +99,7 @@ export async function uploadProjectFile(
   if (!(file instanceof File) || file.size === 0) {
     throw new Error("Choose a file to upload.");
   }
-  if (file.size > MAX_FILE_SIZE) {
+  if (file.size > MAX_PROJECT_FILE_SIZE_BYTES) {
     throw new Error("Files must be 20 MB or smaller.");
   }
 
