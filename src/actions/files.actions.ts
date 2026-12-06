@@ -2,9 +2,14 @@
 
 import {
   deleteProjectFile,
+  getAllProjectFiles,
   getProjectFiles,
   uploadProjectFile,
 } from "@/api/files.api";
+
+export async function getAllProjectFilesAction(projectId: number) {
+  return getAllProjectFiles(projectId);
+}
 
 export async function getProjectFilesAction(projectId: number, page: number) {
   return getProjectFiles(projectId, page);

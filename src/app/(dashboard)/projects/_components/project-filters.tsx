@@ -28,29 +28,31 @@ interface ProjectFiltersProps {
 
 export function ProjectFilters({search, status, priority, onSearchChange, onStatusChange, onPriorityChange}: ProjectFiltersProps) {
   return (
-    <div className="mt-10 flex flex-col items-center justify-between gap-4 sm:gap-2 sm:flex-row  ">
-      <div className="relative w-full max-w-80">
-        <Search className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-neutral-900" />
+    <div className="mt-6 sm:mt-10 flex flex-col gap-3 sm:gap-4 md:flex-row md:items-center md:justify-between">
+      <div className="relative w-full md:max-w-xs lg:max-w-sm">
+        <Search className="pointer-events-none absolute left-4 top-1/2 size-4.5 -translate-y-1/2 text-neutral-900" />
         <Input
           value={search}
           onChange={(e) => onSearchChange(e.target.value)}
-          className="w-full sm:w-75 h-10! rounded-[100px] pl-12 bg-white border border-bg-label placeholder:text-neutral-900 "
-          placeholder="Search"
+          className="w-full h-10! rounded-[100px] pl-11 bg-white border border-bg-label placeholder:text-neutral-900 text-sm"
+          placeholder="Search projects..."
         />
       </div>
 
-      <div className="flex items-center justify-between gap-4">
+      <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center sm:gap-3 w-full md:w-auto">
         <CommonSelect
           options={statusOptions}
           placeholder="All statuses"
           value={status}
           onValueChange={onStatusChange}
+          triggerClassName="w-full sm:w-40 lg:w-44 text-xs sm:text-sm"
         />
         <CommonSelect
           options={priorityOptions}
           placeholder="All priorities"
           value={priority}
           onValueChange={onPriorityChange}
+          triggerClassName="w-full sm:w-40 lg:w-44 text-xs sm:text-sm"
         />
       </div>
     </div>

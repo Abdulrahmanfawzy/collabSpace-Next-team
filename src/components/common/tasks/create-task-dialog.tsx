@@ -27,10 +27,10 @@ interface CreateTaskDialogProps {
   onOpenChange: (open: boolean) => void;
   /** Locks the task to this project and hides the project selector. */
   projectId?: number;
+  projectName?: string;
   /** Preselects a project in the selector while still allowing changes. */
   defaultProjectId?: number;
   defaultStatus?: TaskStatus;
-  assignees?: TaskAssigneeOption[];
 }
 
 const priorityOptions = [
@@ -61,23 +61,33 @@ export function CreateTaskDialog({
   open,
   onOpenChange,
   projectId,
+  projectName,
   defaultProjectId,
   defaultStatus = "todo",
-  assignees,
 }: CreateTaskDialogProps) {
   const { mutate, isPending } = useCreateTask();
   const initialProjectId = projectId ?? defaultProjectId;
   const [projectIdValue, setProjectIdValue] = useState(
     initialProjectId ? String(initialProjectId) : ""
   );
-  const { data: projectsData, isPending: areProjectsLoading } = useGetProjects({
-    per_page: 100,
-  });
+  const {
+    data: projectsData,
+    isPending: areProjectsLoading,
+    error: projectsError,
+  } = useGetProjects({ per_page: 100 });
+  const projectLoadError =
+    projectsError?.message ??
+    (projectsData?.success === false
+      ? projectsData.message || "Failed to fetch projects"
+      : "");
   const selectedProjectId = Number(projectId ?? projectIdValue);
   const hasSelectedProject =
     Number.isInteger(selectedProjectId) && selectedProjectId > 0;
-  const { data: projectTeams = [], isPending: areMembersLoading } =
-    useGetProjectTeams(assignees ? 0 : selectedProjectId);
+  const {
+    data: projectTeams = [],
+    isPending: areMembersLoading,
+    error: membersError,
+  } = useGetProjectTeams(selectedProjectId);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [priority, setPriority] =
@@ -96,18 +106,19 @@ export function CreateTaskDialog({
       })),
     [projectsData]
   );
-  const memberOptions = useMemo(() => {
-    if (assignees) return assignees;
-    return projectTeams
-      .flatMap((team) => team.members)
-      .reduce<TaskAssigneeOption[]>((members, member) => {
-        if (!members.some(({ id }) => id === member.id)) {
-          members.push({ id: member.id, name: member.name });
-        }
-        return members;
-      }, [])
-      .sort((first, second) => first.name.localeCompare(second.name));
-  }, [assignees, projectTeams]);
+  const memberOptions = useMemo(
+    () =>
+      projectTeams
+        .flatMap((team) => team.members)
+        .reduce<TaskAssigneeOption[]>((members, member) => {
+          if (!members.some(({ id }) => id === member.id)) {
+            members.push({ id: member.id, name: member.name });
+          }
+          return members;
+        }, [])
+        .sort((first, second) => first.name.localeCompare(second.name)),
+    [projectTeams]
+  );
   const assigneeOptions = [
     { label: "Unassigned", value: "unassigned" },
     ...memberOptions.map((assignee) => ({
@@ -158,9 +169,11 @@ export function CreateTaskDialog({
     }
     if (
       parsedAssignee !== undefined &&
-      (!Number.isInteger(parsedAssignee) || parsedAssignee <= 0)
+      (!Number.isInteger(parsedAssignee) ||
+        parsedAssignee <= 0 ||
+        !memberOptions.some(({ id }) => id === parsedAssignee))
     ) {
-      setFormError("Assignee ID must be a positive whole number.");
+      setFormError("Choose an assignee from this project.");
       return;
     }
 
@@ -190,8 +203,17 @@ export function CreateTaskDialog({
         </DialogHeader>
 
         <form className="flex flex-col gap-4" onSubmit={handleSubmit}>
-          {projectId ? (
-            <p className="text-sm text-gray-600">Project ID: {projectId}</p>
+          {projectId !== undefined ? (
+            <p className="text-sm text-gray-600">
+              Project:{" "}
+              {projectName ??
+                projectOptions.find(
+                  (project) => project.value === String(projectId)
+                )?.label ??
+                (areProjectsLoading
+                  ? "Loading project..."
+                  : "Project unavailable")}
+            </p>
           ) : (
             <label className="flex flex-col gap-2 text-sm font-medium text-gray-700">
               <span>Project <span className="text-destructive">*</span></span>
@@ -199,17 +221,34 @@ export function CreateTaskDialog({
                 options={projectOptions}
                 value={projectIdValue}
                 onValueChange={handleProjectChange}
-                disabled={areProjectsLoading || projectOptions.length === 0}
+                disabled={
+                  areProjectsLoading ||
+                  Boolean(projectLoadError) ||
+                  projectOptions.length === 0
+                }
                 placeholder={
-                  areProjectsLoading ? "Loading projects..." : "Choose a project"
+                  areProjectsLoading
+                    ? "Loading projects..."
+                    : projectLoadError
+                      ? "Unable to load projects"
+                      : projectOptions.length === 0
+                        ? "No projects available"
+                        : "Choose a project"
                 }
                 triggerClassName="h-10! w-full rounded-lg"
               />
-              {!areProjectsLoading && projectOptions.length === 0 && (
-                <span className="text-xs font-normal text-gray-500">
-                  No projects are available yet.
+              {projectLoadError && (
+                <span role="alert" className="text-xs font-normal text-destructive">
+                  {projectLoadError}
                 </span>
               )}
+              {!areProjectsLoading &&
+                !projectLoadError &&
+                projectOptions.length === 0 && (
+                  <span className="text-xs font-normal text-gray-500">
+                    No projects are available yet.
+                  </span>
+                )}
             </label>
           )}
 
@@ -271,6 +310,7 @@ export function CreateTaskDialog({
                 disabled={
                   !hasSelectedProject ||
                   areMembersLoading ||
+                  Boolean(membersError) ||
                   memberOptions.length === 0
                 }
                 placeholder={
@@ -278,12 +318,22 @@ export function CreateTaskDialog({
                     ? "Select a project first"
                     : areMembersLoading
                       ? "Loading members..."
-                      : "Choose a team member"
+                      : membersError
+                        ? "Unable to load members"
+                        : memberOptions.length === 0
+                          ? "No members available"
+                          : "Choose a team member"
                 }
                 triggerClassName="h-10! w-full rounded-lg"
               />
+              {hasSelectedProject && membersError && (
+                <span role="alert" className="text-xs font-normal text-destructive">
+                  {membersError.message}
+                </span>
+              )}
               {hasSelectedProject &&
                 !areMembersLoading &&
+                !membersError &&
                 memberOptions.length === 0 && (
                   <span className="text-xs font-normal text-gray-500">
                     No members are assigned to this project yet.

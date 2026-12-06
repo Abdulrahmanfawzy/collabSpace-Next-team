@@ -18,6 +18,7 @@ export function useUploadProjectFile() {
     onSuccess: async ({ message }, { projectId }) => {
       toast.success(message);
       await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["projects"] }),
         queryClient.invalidateQueries({
           queryKey: ["project-files", projectId],
         }),

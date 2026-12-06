@@ -20,12 +20,14 @@ import { useProjectPermissions } from "../../../_components/use-project-permissi
 
 interface TasksTabProps {
   projectId: number;
+  projectName: string;
   assignees: TaskAssigneeOption[];
   isLoading?: boolean;
 }
 
 const TasksTab = ({
   projectId,
+  projectName,
   assignees,
   isLoading: isExternallyLoading = false,
 }: TasksTabProps) => {
@@ -115,8 +117,8 @@ const TasksTab = ({
           open={createTaskOpen}
           onOpenChange={setCreateTaskOpen}
           projectId={projectId}
+          projectName={projectName}
           defaultStatus={createTaskStatus}
-          assignees={assignees}
         />
       )}
       {canEditTask && taskToUpdate && (

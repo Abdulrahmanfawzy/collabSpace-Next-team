@@ -1,9 +1,12 @@
+export const MAX_PROJECT_FILE_SIZE_BYTES = 20 * 1024 * 1024;
+
 export interface ProjectFile {
   id: number;
   projectId: number;
   name: string;
   uploadedBy: string;
   size: string;
+  mimeType?: string;
   uploadedAt: string;
   downloadUrl: string;
 }

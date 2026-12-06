@@ -202,9 +202,9 @@ export const TaskCard = ({
 
 
             {/*---------------------- Footer---------------------- */}
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
                 {/* --------------------Assignees-------------------- */}
-                <div className="flex -space-x-2">
+                <div className="flex -space-x-2 shrink-0">
                     {task.assignees.map((user) =>
                         user.avatar ? (
                             <img
@@ -226,13 +226,10 @@ export const TaskCard = ({
                 </div>
 
                 {/*---------------------- Task Metadata---------------------- */}
-                <div className="flex items-center gap-2 text-[10px] text-secondary-500">
-                    
-
+                <div className="flex items-center gap-2 text-[10px] text-secondary-500 shrink-0">
                     <span className="flex items-center gap-1">
                         {task.commentsCount}
                         <MessageSquare size={12} />
-                        
                     </span>
 
                     <span className="flex items-center gap-1">
