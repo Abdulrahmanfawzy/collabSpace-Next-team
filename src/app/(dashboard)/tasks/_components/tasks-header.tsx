@@ -1,11 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Filter, Plus, Search, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { CommonSelect } from "@/components/common/common-select";
 import { Button } from "@/components/ui/button";
 import { CreateTaskDialog } from "@/components/common/tasks/create-task-dialog";
+import { useGetProjects } from "@/hooks/projects/use-get-projects";
+import { useGetTasks } from "@/hooks/tasks/use-get-tasks";
 import {
   Dialog,
   DialogContent,
@@ -66,6 +68,49 @@ const TasksHeader = ({
 }: TasksHeaderProps) => {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [createTaskOpen, setCreateTaskOpen] = useState(false);
+  const {
+    data: projectsData,
+    isPending: areProjectsLoading,
+    error: projectsError,
+  } = useGetProjects({ per_page: 100 });
+  const {
+    data: tasks = [],
+    isPending: areTasksLoading,
+    error: tasksError,
+  } = useGetTasks();
+  const projectOptions = useMemo(
+    () => [
+      { label: "All projects", value: "all" },
+      ...(projectsData?.data?.data ?? []).map((project) => ({
+        label: project.name,
+        value: String(project.id),
+      })),
+    ],
+    [projectsData]
+  );
+  const assigneeOptions = useMemo(() => {
+    const assignees = new Map<string, string>();
+    for (const task of tasks) {
+      for (const assignee of task.assignees) {
+        if (!assignees.has(assignee.id)) {
+          assignees.set(assignee.id, assignee.name);
+        }
+      }
+    }
+
+    return [
+      { label: "All assignees", value: "all" },
+      ...Array.from(assignees, ([id, name]) => ({
+        label: name,
+        value: id,
+      })).sort((first, second) => first.label.localeCompare(second.label)),
+    ];
+  }, [tasks]);
+  const projectLoadError =
+    projectsError?.message ??
+    (projectsData?.success === false
+      ? projectsData.message || "Failed to fetch projects"
+      : "");
   const selectedProjectId = Number(values.projectId);
   const projectId =
     Number.isInteger(selectedProjectId) && selectedProjectId > 0
@@ -91,30 +136,30 @@ const TasksHeader = ({
 
   return (
     <>
-      <header className="flex items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <div className="relative w-full max-w-80">
-            <Search className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-neutral-900" />
+      <header className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-1 items-center gap-2 sm:gap-3">
+          <div className="relative w-full sm:max-w-xs md:max-w-sm">
+            <Search className="pointer-events-none absolute left-4 top-1/2 size-4.5 -translate-y-1/2 text-neutral-900" />
             <Input
               type="search"
-              placeholder="Search"
+              placeholder="Search tasks..."
               aria-label="Search tasks"
               value={search}
               onChange={(event) => onSearchChange(event.target.value)}
-              className="h-10! w-full rounded-[100px] border-0 bg-secondary-50 pl-12 text-base"
+              className="h-10! w-full rounded-[100px] border border-bg-label sm:border-0 bg-white sm:bg-secondary-50 pl-11 text-sm sm:text-base"
             />
           </div>
           <Button
             type="button"
             variant="outline"
             size="icon"
-            className="relative shrink-0 rounded-full"
+            className="relative shrink-0 rounded-full h-10 w-10 cursor-pointer"
             aria-label="Open task filters"
             onClick={() => setFiltersOpen(true)}
           >
-            <Filter aria-hidden="true" />
+            <Filter aria-hidden="true" size={18} />
             {activeFilterCount > 0 && (
-              <span className="absolute -right-1 -top-1 flex size-5 items-center justify-center rounded-full bg-primary text-[10px] text-white">
+              <span className="absolute -right-1 -top-1 flex size-5 items-center justify-center rounded-full bg-primary text-[10px] text-white font-medium">
                 {activeFilterCount}
               </span>
             )}
@@ -126,11 +171,11 @@ const TasksHeader = ({
             type="button"
             variant="default"
             size="default"
-            className="shrink-0 rounded-3xl"
+            className="w-full sm:w-auto shrink-0 rounded-3xl justify-center cursor-pointer"
             onClick={() => setCreateTaskOpen(true)}
           >
             Create Task
-            <Plus />
+            <Plus size={18} />
           </Button>
         )}
       </header>
@@ -146,7 +191,7 @@ const TasksHeader = ({
       <Dialog open={filtersOpen} onOpenChange={setFiltersOpen}>
         <DialogContent
           showCloseButton={false}
-          className="fixed inset-y-0 right-0 left-auto top-0 h-dvh w-full max-w-md translate-x-0 translate-y-0 gap-0 overflow-y-auto rounded-none p-0 sm:max-w-md data-open:animate-in data-open:slide-in-from-right data-closed:animate-out data-closed:slide-out-to-right"
+          className="fixed inset-y-0 right-0 left-auto top-0 h-dvh w-full max-w-full sm:max-w-md translate-x-0 translate-y-0 gap-0 overflow-y-auto rounded-none p-0 data-open:animate-in data-open:slide-in-from-right data-closed:animate-out data-closed:slide-out-to-right flex flex-col"
         >
           <DialogHeader className="border-b border-gray-100 px-6 py-5 text-left">
             <div className="flex items-start justify-between gap-4">
@@ -172,15 +217,43 @@ const TasksHeader = ({
 
           <div className="flex flex-1 flex-col gap-5 px-6 py-6">
             <label className="flex flex-col gap-2 text-sm font-medium text-gray-700">
-              Project ID
-              <Input
-                type="number"
-                min={1}
-                value={values.projectId}
-                onChange={(event) => onChange("projectId", event.target.value)}
-                placeholder="Enter project ID"
-                className="h-10 rounded-lg"
+              Project
+              <CommonSelect
+                options={projectOptions}
+                value={values.projectId || "all"}
+                onValueChange={(value) => {
+                  const projectValue = value === "all" ? "" : value;
+                  if (projectValue !== values.projectId) {
+                    onChange("assignedTo", "");
+                  }
+                  onChange("projectId", projectValue);
+                }}
+                disabled={
+                  areProjectsLoading ||
+                  Boolean(projectLoadError) ||
+                  projectOptions.length <= 1
+                }
+                placeholder={
+                  areProjectsLoading
+                    ? "Loading projects..."
+                    : projectLoadError
+                      ? "Unable to load projects"
+                      : "All projects"
+                }
+                triggerClassName="w-full rounded-lg"
               />
+              {projectLoadError && (
+                <span role="alert" className="text-xs font-normal text-destructive">
+                  {projectLoadError}
+                </span>
+              )}
+              {!areProjectsLoading &&
+                !projectLoadError &&
+                projectOptions.length <= 1 && (
+                  <span className="text-xs font-normal text-gray-500">
+                    No projects are available.
+                  </span>
+                )}
             </label>
 
             <label className="flex flex-col gap-2 text-sm font-medium text-gray-700">
@@ -206,15 +279,39 @@ const TasksHeader = ({
             </label>
 
             <label className="flex flex-col gap-2 text-sm font-medium text-gray-700">
-              Assignee ID
-              <Input
-                type="number"
-                min={1}
-                value={values.assignedTo}
-                onChange={(event) => onChange("assignedTo", event.target.value)}
-                placeholder="Enter assignee ID"
-                className="h-10 rounded-lg"
+              Assignee
+              <CommonSelect
+                options={assigneeOptions}
+                value={values.assignedTo || "all"}
+                onValueChange={(value) =>
+                  onChange("assignedTo", value === "all" ? "" : value)
+                }
+                disabled={
+                  areTasksLoading ||
+                  Boolean(tasksError) ||
+                  assigneeOptions.length <= 1
+                }
+                placeholder={
+                  areTasksLoading
+                    ? "Loading assignees..."
+                    : tasksError
+                      ? "Unable to load assignees"
+                      : "All assignees"
+                }
+                triggerClassName="w-full rounded-lg"
               />
+              {tasksError && (
+                <span role="alert" className="text-xs font-normal text-destructive">
+                  {tasksError.message}
+                </span>
+              )}
+              {!areTasksLoading &&
+                !tasksError &&
+                assigneeOptions.length <= 1 && (
+                  <span className="text-xs font-normal text-gray-500">
+                    No assignees are available.
+                  </span>
+                )}
             </label>
 
             <label className="flex flex-col gap-2 text-sm font-medium text-gray-700">
@@ -239,18 +336,18 @@ const TasksHeader = ({
             </label>
           </div>
 
-          <div className="flex gap-3 border-t border-gray-100 p-6">
+          <div className="sticky bottom-0 mt-auto flex gap-3 border-t border-gray-100 bg-white p-4 sm:p-6">
             <Button
               type="button"
               variant="outline"
-              className="flex-1 rounded-lg"
+              className="flex-1 rounded-lg cursor-pointer"
               onClick={resetFilters}
             >
               Reset
             </Button>
             <Button
               type="button"
-              className="flex-1 rounded-lg"
+              className="flex-1 rounded-lg cursor-pointer"
               onClick={applyFilters}
             >
               Apply filters

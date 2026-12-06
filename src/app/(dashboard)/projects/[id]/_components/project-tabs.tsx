@@ -82,6 +82,7 @@ const ProjectTabs = ({
       component: (
         <TasksTab
           projectId={project.id}
+          projectName={project.name}
           assignees={projectAssignees}
           isLoading={isTasksLoading}
         />
@@ -108,7 +109,7 @@ const ProjectTabs = ({
   return (
     <Tabs defaultValue="overview" className="w-full mt-5">
       {/* -----------------------------------Tabs List ----------------------------------------------------------------------------------------------------- */}
-      <TabsList className="h-auto w-full items-center justify-start gap-7 rounded-none border-b border-gray-100 bg-transparent p-0">
+      <TabsList className="h-auto w-full items-center justify-start gap-4 sm:gap-7 rounded-none border-b border-gray-100 bg-transparent p-0 overflow-x-auto flex-nowrap">
         {tabs.map((tab) => (
           <TabsTrigger
             key={tab}

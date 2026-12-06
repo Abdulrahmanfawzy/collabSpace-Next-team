@@ -4,6 +4,7 @@ import {
   assignTask,
   createTask,
   deleteTask,
+  getAllTasks,
   getProjectKanban,
   getTasks,
   updateTask,
@@ -20,6 +21,13 @@ import type {
 export async function getTasksAction(filters: TaskFilters = {}) {
   return getTasks(filters);
 }
+
+export async function getAllTasksAction(
+  filters: Omit<TaskFilters, "page" | "per_page">
+) {
+  return getAllTasks(filters);
+}
+
 // -----------------------kanban board -------------------------------
 export async function getProjectKanbanAction(projectId: number) {
   return getProjectKanban(projectId);

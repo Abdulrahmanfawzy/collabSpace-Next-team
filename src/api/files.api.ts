@@ -8,11 +8,11 @@ import type {
   UploadProjectFileResponse,
   DeleteProjectFileResponse,
 } from "@/types/files.types";
+import { MAX_PROJECT_FILE_SIZE_BYTES } from "@/types/files.types";
 import { getBackendToken } from "../auth";
 
 const API_URL = process.env.API;
 const FILES_PER_PAGE = 15;
-const MAX_FILE_SIZE = 20 * 1024 * 1024;
 
 function mapProjectFile(file: ApiProjectFile): ProjectFile {
   const uploadedAt = new Date(file.created_at);
@@ -23,6 +23,7 @@ function mapProjectFile(file: ApiProjectFile): ProjectFile {
     name: file.name,
     uploadedBy: file.uploaded_by,
     size: file.file_size_formatted,
+    mimeType: file.mime_type,
     uploadedAt: Number.isNaN(uploadedAt.getTime())
       ? file.created_at
       : uploadedAt.toLocaleDateString(),
@@ -75,6 +76,18 @@ export async function getProjectFiles(
   };
 }
 
+export async function getAllProjectFiles(projectId: number): Promise<ProjectFile[]> {
+  const firstPage = await getProjectFiles(projectId, 1);
+  const files = [...firstPage.files];
+
+  for (let page = 2; page <= firstPage.pagination.last_page; page += 1) {
+    const result = await getProjectFiles(projectId, page);
+    files.push(...result.files);
+  }
+
+  return files.filter((file) => file.projectId === projectId);
+}
+
 export async function uploadProjectFile(
   projectId: number,
   uploadData: FormData
@@ -86,7 +99,7 @@ export async function uploadProjectFile(
   if (!(file instanceof File) || file.size === 0) {
     throw new Error("Choose a file to upload.");
   }
-  if (file.size > MAX_FILE_SIZE) {
+  if (file.size > MAX_PROJECT_FILE_SIZE_BYTES) {
     throw new Error("Files must be 20 MB or smaller.");
   }
 

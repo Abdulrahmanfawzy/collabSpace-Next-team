@@ -9,6 +9,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { CommonSelect } from "@/components/common/common-select";
 import { useUpdateTask } from "@/hooks/tasks/use-update-task";
@@ -75,6 +76,7 @@ export function UpdateTaskDialog({
     isPending: isAssigning,
   } = useAssignTask();
   const [name, setName] = useState(task.name);
+  const [description, setDescription] = useState(task.description ?? "");
   const [priority, setPriority] = useState<UpdateTaskPayload["priority"]>(
     priorityByTaskPriority[task.priority]
   );
@@ -137,7 +139,12 @@ export function UpdateTaskDialog({
       {
         taskId: task.id,
         projectId: projectId ?? task.projectId,
-        payload: { name: trimmedName, priority, status },
+        payload: {
+          name: trimmedName,
+          description: description.trim(),
+          priority,
+          status,
+        },
       },
       { onSuccess: () => onOpenChange(false) }
     );
@@ -238,6 +245,15 @@ export function UpdateTaskDialog({
               value={name}
               onChange={(event) => setName(event.target.value)}
               className={fieldClassName}
+            />
+          </label>
+
+          <label className="flex flex-col gap-2 text-sm font-medium text-gray-700">
+            Description
+            <Textarea
+              value={description}
+              onChange={(event) => setDescription(event.target.value)}
+              className="min-h-24 rounded-lg border-gray-200 shadow-none"
             />
           </label>
 

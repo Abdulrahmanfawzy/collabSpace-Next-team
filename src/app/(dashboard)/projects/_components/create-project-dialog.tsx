@@ -1,19 +1,29 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState, type ChangeEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm } from "react-hook-form";
 import {
   CalendarDays,
+  Archive,
+  Download,
+  File as FileIcon,
+  FileSpreadsheet,
+  FileText,
   Flag,
   FolderPlus,
+  Image as ImageIcon,
   LoaderCircle,
   Pencil,
   Plus,
+  Presentation,
+  Upload,
   X,
 } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
+import { toast } from "sonner";
 
 import {
   Dialog,
@@ -37,6 +47,8 @@ import { useCreateProject } from "@/hooks/projects/use-create-project";
 import { useAssignProjectTeams } from "@/hooks/projects/use-assign-project-teams";
 import { useDeleteProjectTeam } from "@/hooks/projects/use-delete-project-team";
 import { useUpdateProject } from "@/hooks/projects/use-update-project";
+import { useGetAllProjectFiles } from "@/hooks/files/use-get-all-project-files";
+import { useUploadProjectFile } from "@/hooks/files/use-upload-project-file";
 import { useGetTeams } from "@/hooks/teams/use-get-teams";
 import {
   createProjectSchema,
@@ -48,6 +60,7 @@ import type {
   ProjectTeam,
   UpdateProjectPayload,
 } from "@/types/project";
+import { MAX_PROJECT_FILE_SIZE_BYTES } from "@/types/files.types";
 import { useProjectPermissions } from "./use-project-permissions";
 
 const fieldClassName =
@@ -70,7 +83,15 @@ export function CreateProjectDialog({
 }: CreateProjectDialogProps) {
   const [open, setOpen] = useState(false);
   const [selectedTeams, setSelectedTeams] = useState<ProjectTeam[]>([]);
+  const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
+  const [attachmentError, setAttachmentError] = useState("");
+  const [submissionError, setSubmissionError] = useState("");
+  const [uploadStatus, setUploadStatus] = useState("");
+  const [isUploadingAttachments, setIsUploadingAttachments] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const [teamPage, setTeamPage] = useState(1);
+  const attachmentInputRef = useRef<HTMLInputElement>(null);
+  const submitLockRef = useRef(false);
   const queryClient = useQueryClient();
   const {
     canCreateProject,
@@ -90,14 +111,34 @@ export function CreateProjectDialog({
   const availableTeams = teamsResponse?.data.data ?? [];
   const teamPagination = teamsResponse?.data.meta;
   const teamIds = selectedTeams.map((team) => team.id);
-  const { mutate: createProject, isPending: isCreating } = useCreateProject();
-  const { mutate: updateProject, isPending: isUpdating } = useUpdateProject();
-  const { mutate: assignProjectTeams, isPending: isAssigningTeams } =
-    useAssignProjectTeams();
+  const {
+    data: existingProjectFiles = [],
+    isPending: areProjectFilesLoading,
+    error: projectFilesError,
+    refetch: refetchProjectFiles,
+  } = useGetAllProjectFiles(project?.id ?? 0, open && Boolean(project));
+  const {
+    mutateAsync: createProjectAsync,
+    isPending: isCreating,
+  } = useCreateProject();
+  const {
+    mutateAsync: updateProjectAsync,
+    isPending: isUpdating,
+  } = useUpdateProject();
+  const {
+    mutateAsync: assignProjectTeamsAsync,
+    isPending: isAssigningTeams,
+  } = useAssignProjectTeams();
   const { mutate: deleteProjectTeam, isPending: isDeletingTeam } =
     useDeleteProjectTeam();
+  const { mutateAsync: uploadProjectFile } = useUploadProjectFile();
   const isPending =
-    isCreating || isUpdating || isAssigningTeams || isDeletingTeam;
+    isCreating ||
+    isUpdating ||
+    isAssigningTeams ||
+    isDeletingTeam ||
+    isUploadingAttachments ||
+    isSaving;
 
   const form = useForm<CreateProjectFormValues>({
     resolver: zodResolver(createProjectSchema),
@@ -115,6 +156,9 @@ export function CreateProjectDialog({
     if (isPending) return;
     setOpen(nextOpen);
     if (nextOpen && project) {
+      setSelectedFiles([]);
+      setAttachmentError("");
+      setSubmissionError("");
       setSelectedTeams(project.teams);
       setTeamPage(1);
       form.reset({
@@ -127,10 +171,17 @@ export function CreateProjectDialog({
       });
     } else if (nextOpen) {
       setSelectedTeams([]);
+      setSelectedFiles([]);
+      setAttachmentError("");
+      setSubmissionError("");
       setTeamPage(1);
     } else if (!nextOpen) {
       form.reset();
       setSelectedTeams([]);
+      setSelectedFiles([]);
+      setAttachmentError("");
+      setSubmissionError("");
+      setUploadStatus("");
       setTeamPage(1);
     }
   };
@@ -147,71 +198,175 @@ export function CreateProjectDialog({
     });
   };
 
-  const handleSubmit = (values: CreateProjectFormValues) => {
-    if (project) {
-      if (!canEditProject) return;
-      const payload: UpdateProjectPayload = values;
+  const handleAttachmentSelection = (
+    event: ChangeEvent<HTMLInputElement>
+  ) => {
+    const files = Array.from(event.currentTarget.files ?? []);
+    event.currentTarget.value = "";
+    const validFiles: File[] = [];
+    const errors: string[] = [];
 
-      updateProject(
-        { id: project.id, payload },
-        {
-          onSuccess: () => {
-            if (!canAssignProjectMember || teamIds.length === 0) {
-              form.reset();
-              setOpen(false);
-              return;
-            }
-
-            assignProjectTeams(
-              { projectId: project.id, payload: { team_ids: teamIds } },
-              {
-                onSuccess: () => {
-                  form.reset();
-                  setOpen(false);
-                },
-              }
-            );
-          },
-        }
-      );
-      return;
+    for (const file of files) {
+      if (file.size === 0) {
+        errors.push(`${file.name} is empty.`);
+      } else if (file.size > MAX_PROJECT_FILE_SIZE_BYTES) {
+        errors.push(`${file.name} exceeds the 20 MB file size limit.`);
+      } else {
+        validFiles.push(file);
+      }
     }
 
-    if (!canCreateProject) return;
+    setSelectedFiles((current) => {
+      const currentKeys = new Set(current.map(getLocalFileKey));
+      const additions: File[] = [];
+      for (const file of validFiles) {
+        const key = getLocalFileKey(file);
+        if (!currentKeys.has(key)) {
+          currentKeys.add(key);
+          additions.push(file);
+        }
+      }
+      return [...current, ...additions];
+    });
+    setAttachmentError(errors.join(" "));
+  };
 
-    const payload: CreateProjectPayload = {
-      ...values,
-      teams: [],
-      members: [],
-    };
+  const uploadSelectedFiles = async (projectId: number) => {
+    const files = selectedFiles;
+    if (files.length === 0) return [];
 
-    createProject(payload, {
-      onSuccess: async (response) => {
-        await queryClient.invalidateQueries({ queryKey: ["projects"] });
-        if (canAssignProjectMember && teamIds.length > 0) {
-          assignProjectTeams(
-            {
-              projectId: response.data.id,
-              payload: { team_ids: teamIds },
-            },
-            {
-              onSuccess: () => {
-                form.reset();
-                setOpen(false);
-              },
-              onError: () => {
-                form.reset();
-                setOpen(false);
-              },
-            }
+    setIsUploadingAttachments(true);
+    setAttachmentError("");
+    const failedFiles: File[] = [];
+    const errors: string[] = [];
+
+    try {
+      for (const [index, file] of files.entries()) {
+        setUploadStatus(
+          `Uploading attachment ${index + 1} of ${files.length}: ${file.name}`
+        );
+        const formData = new FormData();
+        formData.append("file", file, file.name);
+
+        try {
+          await uploadProjectFile({ projectId, formData });
+        } catch (error) {
+          failedFiles.push(file);
+          errors.push(
+            `${file.name}: ${
+              error instanceof Error ? error.message : "Upload failed."
+            }`
           );
-          return;
+        }
+      }
+    } finally {
+      setIsUploadingAttachments(false);
+      setUploadStatus("");
+    }
+
+    setSelectedFiles(failedFiles);
+    setAttachmentError(errors.join(" "));
+    return failedFiles;
+  };
+
+  const closeAndReset = () => {
+    form.reset();
+    setSelectedTeams([]);
+    setSelectedFiles([]);
+    setAttachmentError("");
+    setSubmissionError("");
+    setUploadStatus("");
+    setTeamPage(1);
+    setOpen(false);
+  };
+
+  const handleSubmit = async (values: CreateProjectFormValues) => {
+    if (submitLockRef.current) return;
+    submitLockRef.current = true;
+    setIsSaving(true);
+    setSubmissionError("");
+
+    try {
+      if (project) {
+        if (!canEditProject) return;
+        const payload: UpdateProjectPayload = values;
+
+        await updateProjectAsync({ id: project.id, payload });
+        let teamAssignmentError = "";
+        if (canAssignProjectMember && teamIds.length > 0) {
+          try {
+            await assignProjectTeamsAsync({
+              projectId: project.id,
+              payload: { team_ids: teamIds },
+            });
+          } catch (error) {
+            teamAssignmentError =
+              error instanceof Error
+                ? error.message
+                : "Failed to update project teams.";
+          }
         }
 
-        form.reset();
-        setOpen(false);
-      },
-    });
+        const failedFiles = await uploadSelectedFiles(project.id);
+        if (teamAssignmentError) {
+          setSubmissionError(
+            `Project details were saved, but team assignment failed: ${teamAssignmentError}`
+          );
+        }
+        if (failedFiles.length > 0 || teamAssignmentError) return;
+
+        closeAndReset();
+        return;
+      }
+
+      if (!canCreateProject) return;
+
+      const payload: CreateProjectPayload = {
+        ...values,
+        teams: [],
+        members: [],
+      };
+
+      const response = await createProjectAsync(payload);
+      await queryClient.invalidateQueries({ queryKey: ["projects"] });
+      let teamAssignmentError = "";
+      if (canAssignProjectMember && teamIds.length > 0) {
+        try {
+          await assignProjectTeamsAsync({
+            projectId: response.data.id,
+            payload: { team_ids: teamIds },
+          });
+        } catch (error) {
+          teamAssignmentError =
+            error instanceof Error
+              ? error.message
+              : "Failed to assign teams to the project.";
+        }
+      }
+
+      const failedFiles = await uploadSelectedFiles(response.data.id);
+      if (teamAssignmentError || failedFiles.length > 0) {
+        const messages = [
+          teamAssignmentError &&
+            `Team assignment failed: ${teamAssignmentError}`,
+          failedFiles.length > 0 &&
+            `Some files could not be uploaded: ${failedFiles
+              .map((file) => file.name)
+              .join(", ")}. Reopen the project and select them again to retry.`,
+        ].filter(Boolean);
+        toast.error(`Project created. ${messages.join(" ")}`);
+      }
+      closeAndReset();
+    } catch (error) {
+      if (error instanceof Error) {
+        setSubmissionError(error.message);
+      } else {
+        throw error;
+      }
+    } finally {
+      submitLockRef.current = false;
+      setIsSaving(false);
+    }
   };
 
   if (
@@ -450,6 +605,202 @@ export function CreateProjectDialog({
             </div>
           </section>
 
+          <section className="space-y-4 border-t border-gray-100 pt-5">
+            <div>
+              <h3 className="text-sm font-semibold text-gray-900">
+                Attachments
+              </h3>
+              <p className="mt-1 text-xs text-gray-500">
+                Attach files to this project. Files must be 20 MB or smaller.
+              </p>
+            </div>
+
+            {project && (
+              <div className="space-y-3">
+                <h4 className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+                  Existing attachments
+                </h4>
+                {areProjectFilesLoading ? (
+                  <p role="status" className="text-sm text-gray-500">
+                    Loading existing attachments...
+                  </p>
+                ) : projectFilesError ? (
+                  <div className="flex items-center justify-between gap-3">
+                    <p role="alert" className="text-sm text-destructive">
+                      Failed to load attachments: {projectFilesError.message}
+                    </p>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => void refetchProjectFiles()}
+                    >
+                      Retry
+                    </Button>
+                  </div>
+                ) : existingProjectFiles.length === 0 ? (
+                  <p className="text-sm text-gray-500">
+                    No files are attached to this project.
+                  </p>
+                ) : (
+                  <ul className="divide-y rounded-lg border border-gray-200 px-3">
+                    {existingProjectFiles.map((file) => {
+                      const Icon = getFileTypeIcon(file.name, file.mimeType);
+                      return (
+                        <li
+                          key={file.id}
+                          className="flex min-w-0 items-center gap-3 py-3"
+                        >
+                          <Icon
+                            aria-hidden="true"
+                            className="shrink-0 text-gray-400"
+                            size={18}
+                          />
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-sm font-medium text-gray-800">
+                              {file.name}
+                            </span>
+                            <span className="block text-xs text-gray-500">
+                              {[getFileFormat(file.name, file.mimeType), file.size]
+                                .filter(Boolean)
+                                .join(" · ")}
+                            </span>
+                          </span>
+                          {file.downloadUrl ? (
+                            <a
+                              href={file.downloadUrl}
+                              download={file.name}
+                              aria-label={`Download ${file.name}`}
+                              className="flex size-9 shrink-0 items-center justify-center rounded-full text-gray-500 transition-colors hover:bg-primary/10 hover:text-primary"
+                            >
+                              <Download aria-hidden="true" size={17} />
+                            </a>
+                          ) : (
+                            <span
+                              title="Download unavailable"
+                              aria-label={`Download unavailable for ${file.name}`}
+                              className="flex size-9 shrink-0 items-center justify-center text-gray-400"
+                            >
+                              <Download aria-hidden="true" size={17} />
+                            </span>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+                <p className="text-xs text-amber-700">
+                  Existing files are preserved. Detaching files is unavailable
+                  because the backend currently only supports permanent
+                  deletion.
+                </p>
+              </div>
+            )}
+
+            <div className="space-y-3">
+              <input
+                ref={attachmentInputRef}
+                type="file"
+                multiple
+                className="sr-only"
+                aria-label="Select project attachments"
+                onChange={handleAttachmentSelection}
+                disabled={
+                  isPending ||
+                  (project ? !canEditProject : !canCreateProject)
+                }
+              />
+              <Button
+                type="button"
+                variant="outline"
+                className="gap-2"
+                onClick={() => attachmentInputRef.current?.click()}
+                disabled={
+                  isPending ||
+                  (project ? !canEditProject : !canCreateProject)
+                }
+              >
+                <Upload aria-hidden="true" size={16} />
+                Add files
+              </Button>
+
+              {selectedFiles.length > 0 && (
+                <div className="space-y-2">
+                  <h4 className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+                    New attachments
+                  </h4>
+                  <ul className="divide-y rounded-lg border border-gray-200 px-3">
+                    {selectedFiles.map((file) => {
+                      const Icon = getFileTypeIcon(file.name, file.type);
+                      return (
+                        <li
+                          key={getLocalFileKey(file)}
+                          className="flex min-w-0 items-center gap-3 py-3"
+                        >
+                          <Icon
+                            aria-hidden="true"
+                            className="shrink-0 text-gray-400"
+                            size={18}
+                          />
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-sm font-medium text-gray-800">
+                              {file.name}
+                            </span>
+                            <span className="block text-xs text-gray-500">
+                              {[
+                                getFileFormat(file.name, file.type),
+                                formatFileSize(file.size),
+                              ]
+                                .filter(Boolean)
+                                .join(" · ")}
+                            </span>
+                          </span>
+                          <button
+                            type="button"
+                            aria-label={`Remove ${file.name}`}
+                            className="flex size-9 shrink-0 items-center justify-center rounded-full text-gray-500 transition-colors hover:bg-destructive/10 hover:text-destructive"
+                            onClick={() =>
+                              setSelectedFiles((current) =>
+                                current.filter(
+                                  (selected) =>
+                                    getLocalFileKey(selected) !==
+                                    getLocalFileKey(file)
+                                )
+                              )
+                            }
+                            disabled={isPending}
+                          >
+                            <X aria-hidden="true" size={17} />
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              )}
+
+              {uploadStatus && (
+                <p role="status" className="text-sm text-gray-500">
+                  {uploadStatus}
+                </p>
+              )}
+              {attachmentError && (
+                <p role="alert" className="text-sm text-destructive">
+                  {attachmentError}
+                </p>
+              )}
+              {submissionError && (
+                <p role="alert" className="text-sm text-destructive">
+                  {submissionError}
+                </p>
+              )}
+              <p className="text-xs text-gray-500">
+                The API does not specify file type restrictions. Files are
+                uploaded individually after the project is saved.
+              </p>
+            </div>
+          </section>
+
           {canAssignProjectMember && (
           <section className="space-y-4 border-t border-gray-100 pt-5">
             <div>
@@ -644,4 +995,65 @@ export function CreateProjectDialog({
       </DialogContent>
     </Dialog>
   );
+}
+
+function getLocalFileKey(file: File) {
+  return `${file.name}:${file.size}:${file.lastModified}:${file.type}`;
+}
+
+function getFileExtension(name: string) {
+  const cleanName = name.split(/[?#]/, 1)[0] ?? "";
+  const separator = cleanName.lastIndexOf(".");
+  return separator > 0 ? cleanName.slice(separator + 1).toLowerCase() : "";
+}
+
+function getFileFormat(name: string, mimeType?: string) {
+  const extension = getFileExtension(name);
+  if (extension) return extension.toUpperCase();
+
+  const mimeSubtype = mimeType?.split("/").pop();
+  return mimeSubtype ? mimeSubtype.toUpperCase() : "File";
+}
+
+function getFileTypeIcon(name: string, mimeType?: string): LucideIcon {
+  const type = mimeType?.toLowerCase() ?? "";
+  const extension = getFileExtension(name);
+
+  if (type.startsWith("image/")) return ImageIcon;
+  if (
+    type.includes("presentation") ||
+    type.includes("powerpoint") ||
+    ["odp", "ppt", "pptx"].includes(extension)
+  ) {
+    return Presentation;
+  }
+  if (
+    type.includes("spreadsheet") ||
+    type.includes("excel") ||
+    ["csv", "ods", "xls", "xlsx"].includes(extension)
+  ) {
+    return FileSpreadsheet;
+  }
+  if (
+    type.includes("zip") ||
+    type.includes("compressed") ||
+    ["7z", "gz", "rar", "tar", "zip"].includes(extension)
+  ) {
+    return Archive;
+  }
+  if (
+    type.includes("pdf") ||
+    type.includes("word") ||
+    ["doc", "docx", "odt", "pdf", "rtf"].includes(extension)
+  ) {
+    return FileText;
+  }
+
+  return FileIcon;
+}
+
+function formatFileSize(size: number) {
+  if (size < 1024) return `${size} B`;
+  if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`;
+  return `${(size / (1024 * 1024)).toFixed(1)} MB`;
 }
