@@ -25,7 +25,7 @@ import type { Project } from "@/types/project";
 import type { ProjectFile } from "@/types/files.types";
 
 interface ProjectFilesDialogProps {
-  project: Pick<Project, "id" | "name">;
+  project: Pick<Project, "id" | "name" | "files_count">;
 }
 
 interface FileTypePresentation {
@@ -45,14 +45,15 @@ export function ProjectFilesDialog({ project }: ProjectFilesDialogProps) {
       <Button
         type="button"
         variant="ghost"
-        size="icon-sm"
-        aria-label={`Open files for ${project.name}`}
+        size="sm"
+        aria-label={`Open files for ${project.name} (${project.files_count})`}
         aria-haspopup="dialog"
         aria-expanded={isOpen}
         onClick={() => setIsOpen(true)}
-        className="cursor-pointer rounded-full text-text-secondary transition-colors hover:bg-primary/10 hover:text-primary"
+        className="h-8 cursor-pointer gap-1.5 rounded-full px-2 text-text-secondary transition-colors hover:bg-primary/10 hover:text-primary"
       >
         <FolderOpen aria-hidden="true" size={18} />
+        <span className="text-xs tabular-nums">{project.files_count}</span>
       </Button>
 
       <Dialog open={isOpen} onOpenChange={setIsOpen}>
