@@ -1,11 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Filter, Plus, Search, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { CommonSelect } from "@/components/common/common-select";
 import { Button } from "@/components/ui/button";
 import { CreateTaskDialog } from "@/components/common/tasks/create-task-dialog";
+import { useGetProjects } from "@/hooks/projects/use-get-projects";
+import { useGetTasks } from "@/hooks/tasks/use-get-tasks";
 import {
   Dialog,
   DialogContent,
@@ -66,6 +68,49 @@ const TasksHeader = ({
 }: TasksHeaderProps) => {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [createTaskOpen, setCreateTaskOpen] = useState(false);
+  const {
+    data: projectsData,
+    isPending: areProjectsLoading,
+    error: projectsError,
+  } = useGetProjects({ per_page: 100 });
+  const {
+    data: tasks = [],
+    isPending: areTasksLoading,
+    error: tasksError,
+  } = useGetTasks();
+  const projectOptions = useMemo(
+    () => [
+      { label: "All projects", value: "all" },
+      ...(projectsData?.data?.data ?? []).map((project) => ({
+        label: project.name,
+        value: String(project.id),
+      })),
+    ],
+    [projectsData]
+  );
+  const assigneeOptions = useMemo(() => {
+    const assignees = new Map<string, string>();
+    for (const task of tasks) {
+      for (const assignee of task.assignees) {
+        if (!assignees.has(assignee.id)) {
+          assignees.set(assignee.id, assignee.name);
+        }
+      }
+    }
+
+    return [
+      { label: "All assignees", value: "all" },
+      ...Array.from(assignees, ([id, name]) => ({
+        label: name,
+        value: id,
+      })).sort((first, second) => first.label.localeCompare(second.label)),
+    ];
+  }, [tasks]);
+  const projectLoadError =
+    projectsError?.message ??
+    (projectsData?.success === false
+      ? projectsData.message || "Failed to fetch projects"
+      : "");
   const selectedProjectId = Number(values.projectId);
   const projectId =
     Number.isInteger(selectedProjectId) && selectedProjectId > 0
@@ -172,15 +217,43 @@ const TasksHeader = ({
 
           <div className="flex flex-1 flex-col gap-5 px-6 py-6">
             <label className="flex flex-col gap-2 text-sm font-medium text-gray-700">
-              Project ID
-              <Input
-                type="number"
-                min={1}
-                value={values.projectId}
-                onChange={(event) => onChange("projectId", event.target.value)}
-                placeholder="Enter project ID"
-                className="h-10 rounded-lg"
+              Project
+              <CommonSelect
+                options={projectOptions}
+                value={values.projectId || "all"}
+                onValueChange={(value) => {
+                  const projectValue = value === "all" ? "" : value;
+                  if (projectValue !== values.projectId) {
+                    onChange("assignedTo", "");
+                  }
+                  onChange("projectId", projectValue);
+                }}
+                disabled={
+                  areProjectsLoading ||
+                  Boolean(projectLoadError) ||
+                  projectOptions.length <= 1
+                }
+                placeholder={
+                  areProjectsLoading
+                    ? "Loading projects..."
+                    : projectLoadError
+                      ? "Unable to load projects"
+                      : "All projects"
+                }
+                triggerClassName="w-full rounded-lg"
               />
+              {projectLoadError && (
+                <span role="alert" className="text-xs font-normal text-destructive">
+                  {projectLoadError}
+                </span>
+              )}
+              {!areProjectsLoading &&
+                !projectLoadError &&
+                projectOptions.length <= 1 && (
+                  <span className="text-xs font-normal text-gray-500">
+                    No projects are available.
+                  </span>
+                )}
             </label>
 
             <label className="flex flex-col gap-2 text-sm font-medium text-gray-700">
@@ -206,15 +279,39 @@ const TasksHeader = ({
             </label>
 
             <label className="flex flex-col gap-2 text-sm font-medium text-gray-700">
-              Assignee ID
-              <Input
-                type="number"
-                min={1}
-                value={values.assignedTo}
-                onChange={(event) => onChange("assignedTo", event.target.value)}
-                placeholder="Enter assignee ID"
-                className="h-10 rounded-lg"
+              Assignee
+              <CommonSelect
+                options={assigneeOptions}
+                value={values.assignedTo || "all"}
+                onValueChange={(value) =>
+                  onChange("assignedTo", value === "all" ? "" : value)
+                }
+                disabled={
+                  areTasksLoading ||
+                  Boolean(tasksError) ||
+                  assigneeOptions.length <= 1
+                }
+                placeholder={
+                  areTasksLoading
+                    ? "Loading assignees..."
+                    : tasksError
+                      ? "Unable to load assignees"
+                      : "All assignees"
+                }
+                triggerClassName="w-full rounded-lg"
               />
+              {tasksError && (
+                <span role="alert" className="text-xs font-normal text-destructive">
+                  {tasksError.message}
+                </span>
+              )}
+              {!areTasksLoading &&
+                !tasksError &&
+                assigneeOptions.length <= 1 && (
+                  <span className="text-xs font-normal text-gray-500">
+                    No assignees are available.
+                  </span>
+                )}
             </label>
 
             <label className="flex flex-col gap-2 text-sm font-medium text-gray-700">

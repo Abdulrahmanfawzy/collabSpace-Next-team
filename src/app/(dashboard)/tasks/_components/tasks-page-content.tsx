@@ -47,9 +47,7 @@ const TasksPageContent = ({ roles }: TasksPageContentProps) => {
     const projectId = parseId(values.projectId);
     const assignedTo = parseId(values.assignedTo);
     if (Number.isNaN(projectId) || Number.isNaN(assignedTo)) {
-      setFilterError(
-        "Project ID and Assignee ID must be positive whole numbers."
-      );
+      setFilterError("Choose a valid project and assignee.");
       return false;
     }
 
